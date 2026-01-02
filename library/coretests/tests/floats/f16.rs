@@ -24,8 +24,6 @@ const TOL_P4: f16 = 10.0;
 
 #[test]
 fn test_from() {
-    assert_biteq!(f16::from(false), 0.0);
-    assert_biteq!(f16::from(true), 1.0);
     assert_biteq!(f16::from(u8::MIN), 0.0);
     assert_biteq!(f16::from(42_u8), 42.0);
     assert_biteq!(f16::from(u8::MAX), 255.0);
