@@ -2,7 +2,6 @@
 //! Checks function has memory(argmem: read) attribute.
 //! Regression test for <https://github.com/rust-lang/rust/issues/119573>.
 //@ compile-flags: -O
-//@ only-x86_64
 
 #![crate_type = "lib"]
 // CHECK-LABEL: @has_zero_iter
