@@ -396,6 +396,45 @@ impl<T: ?Sized, A: Allocator> Rc<T, A> {
             ptr::drop_in_place(&mut (*self.ptr.as_ptr()).value);
         }
     }
+
+    /// Converts an `Rc` into a `UniqueRc` if the `Rc` has exactly one strong
+    /// reference.
+    ///
+    /// Otherwise, an `Err` is returned containing the original `Rc`.
+    ///
+    /// This will succeed even if there are outstanding weak references.
+    /// However, attempting to upgrade those weak references will fail while
+    /// this `UniqueRc` exists.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// #![feature(unique_rc_arc)]
+    ///
+    /// use std::rc::{Rc, UniqueRc};
+    ///
+    /// let a = Rc::new(7);
+    /// let mut unique_a: UniqueRc<i32> = Rc::into_unique(a).unwrap();
+    /// *unique_a = 5;
+    /// ```
+    #[inline]
+    #[unstable(feature = "unique_rc_arc", issue = "112566")]
+    pub fn into_unique(this: Self) -> Result<UniqueRc<T, A>, Self> {
+        if Rc::strong_count(&this) != 1 {
+            return Err(this);
+        }
+        let this = ManuallyDrop::new(this);
+
+        // Prevent `Weak` upgrades by setting the strong count to zero.
+        this.inner().strong.set(0);
+
+        // Move the allocator out.
+        // SAFETY: `this.alloc` will not be accessed again, nor dropped because it is in
+        // a `ManuallyDrop`.
+        let alloc: A = unsafe { ptr::read(&this.alloc) };
+
+        Ok(UniqueRc { ptr: this.ptr, _marker: PhantomData, _marker2: PhantomData, alloc })
+    }
 }
 
 impl<T> Rc<T> {
