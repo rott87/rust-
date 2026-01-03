@@ -933,7 +933,7 @@ pub enum Infallible {}
 #[rustc_const_unstable(feature = "const_clone", issue = "142757")]
 impl const Clone for Infallible {
     fn clone(&self) -> Infallible {
-        match *self {}
+        *self
     }
 }
 
