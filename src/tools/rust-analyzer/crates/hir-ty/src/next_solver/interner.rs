@@ -801,6 +801,10 @@ impl<'db> inherent::Features<DbInterner<'db>> for Features {
         false
     }
 
+    fn associated_const_equality(self) -> bool {
+        false
+    }
+
     fn feature_bound_holds_in_crate(self, _symbol: ()) -> bool {
         false
     }
