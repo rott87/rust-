@@ -1,13 +1,14 @@
 use std::cmp::Ordering;
 
 use rustc_data_structures::fx::FxIndexMap;
-use rustc_middle::mir::{BinOp, Place};
+use rustc_middle::mir::Place;
 use rustc_middle::span_bug;
 use tracing::debug;
 
 use crate::builder::Builder;
-use crate::builder::matches::test::is_switch_ty;
-use crate::builder::matches::{Candidate, Test, TestBranch, TestCase, TestKind};
+use crate::builder::matches::{
+    Candidate, PatConstKind, SliceLenOp, Test, TestBranch, TestKind, TestableCase,
+};
 
 /// Output of [`Builder::partition_candidates_into_buckets`].
 pub(crate) struct PartitionedCandidates<'tcx, 'b, 'c> {
@@ -140,12 +141,12 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
         // branch, so it can be removed. If false, the match pair is _compatible_
         // with its test branch, but still needs a more specific test.
         let fully_matched;
-        let ret = match (&test.kind, &match_pair.test_case) {
+        let ret = match (&test.kind, &match_pair.testable_case) {
             // If we are performing a variant switch, then this
             // informs variant patterns, but nothing else.
             (
                 &TestKind::Switch { adt_def: tested_adt_def },
-                &TestCase::Variant { adt_def, variant_index },
+                &TestableCase::Variant { adt_def, variant_index },
             ) => {
                 assert_eq!(adt_def, tested_adt_def);
                 fully_matched = true;
@@ -157,26 +158,24 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
             //
             // FIXME(#29623) we could use PatKind::Range to rule
             // things out here, in some cases.
-            //
-            // FIXME(Zalathar): Is the `is_switch_ty` test unnecessary?
-            (TestKind::SwitchInt, &TestCase::Constant { value })
-                if is_switch_ty(match_pair.pattern_ty) =>
-            {
+            (
+                TestKind::SwitchInt,
+                &TestableCase::Constant { value, kind: PatConstKind::IntOrChar },
+            ) => {
                 // An important invariant of candidate bucketing is that a candidate
                 // must not match in multiple branches. For `SwitchInt` tests, adding
                 // a new value might invalidate that property for range patterns that
                 // have already been partitioned into the failure arm, so we must take care
                 // not to add such values here.
-                let is_covering_range = |test_case: &TestCase<'tcx>| {
-                    test_case.as_range().is_some_and(|range| {
+                let is_covering_range = |testable_case: &TestableCase<'tcx>| {
+                    testable_case.as_range().is_some_and(|range| {
                         matches!(range.contains(value, self.tcx), None | Some(true))
                     })
                 };
                 let is_conflicting_candidate = |candidate: &&mut Candidate<'tcx>| {
-                    candidate
-                        .match_pairs
-                        .iter()
-                        .any(|mp| mp.place == Some(test_place) && is_covering_range(&mp.test_case))
+                    candidate.match_pairs.iter().any(|mp| {
+                        mp.place == Some(test_place) && is_covering_range(&mp.testable_case)
+                    })
                 };
                 if prior_candidates
                     .get(&TestBranch::Failure)
@@ -189,7 +188,7 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
                     Some(TestBranch::Constant(value))
                 }
             }
-            (TestKind::SwitchInt, TestCase::Range(range)) => {
+            (TestKind::SwitchInt, TestableCase::Range(range)) => {
                 // When performing a `SwitchInt` test, a range pattern can be
                 // sorted into the failure arm if it doesn't contain _any_ of
                 // the values being tested. (This restricts what values can be
@@ -207,7 +206,7 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
                 })
             }
 
-            (TestKind::If, TestCase::Constant { value }) => {
+            (TestKind::If, TestableCase::Constant { value, kind: PatConstKind::Bool }) => {
                 fully_matched = true;
                 let value = value.try_to_bool().unwrap_or_else(|| {
                     span_bug!(test.span, "expected boolean value but got {value:?}")
@@ -215,73 +214,78 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
                 Some(if value { TestBranch::Success } else { TestBranch::Failure })
             }
 
+            // Determine how the proposed slice-length test interacts with the
+            // slice pattern we're currently looking at.
+            //
+            // Keep in mind the invariant that a case is not allowed to succeed
+            // on multiple arms of the same test. For example, even though the
+            // test `len == 4` logically implies `len >= 4` on its success arm,
+            // the case `len >= 4` could also succeed on the test's failure arm,
+            // so it can't be included in the success bucket or failure bucket.
             (
-                &TestKind::Len { len: test_len, op: BinOp::Eq },
-                &TestCase::Slice { len, variable_length },
+                &TestKind::SliceLen { len: test_len, op: SliceLenOp::Equal },
+                &TestableCase::Slice { len: pat_len, op: pat_op },
             ) => {
-                match (test_len.cmp(&(len as u64)), variable_length) {
-                    (Ordering::Equal, false) => {
-                        // on true, min_len = len = $actual_length,
-                        // on false, len != $actual_length
+                match (test_len.cmp(&pat_len), pat_op) {
+                    (Ordering::Equal, SliceLenOp::Equal) => {
+                        // E.g. test is `len == 4` and pattern is `len == 4`.
+                        // Pattern is fully matched on the success arm.
                         fully_matched = true;
                         Some(TestBranch::Success)
                     }
                     (Ordering::Less, _) => {
-                        // test_len < pat_len. If $actual_len = test_len,
-                        // then $actual_len < pat_len and we don't have
-                        // enough elements.
+                        // E.g. test is `len == 4` and pattern is `len == 5` or `len >= 5`.
+                        // Pattern can only succeed on the failure arm, but isn't fully matched.
                         fully_matched = false;
                         Some(TestBranch::Failure)
                     }
-                    (Ordering::Equal | Ordering::Greater, true) => {
-                        // This can match both if $actual_len = test_len >= pat_len,
-                        // and if $actual_len > test_len. We can't advance.
+                    (Ordering::Equal | Ordering::Greater, SliceLenOp::GreaterOrEqual) => {
+                        // E.g. test is `len == 4` and pattern is `len >= 4` or `len >= 3`.
+                        // Pattern could succeed on both arms, so it can't be bucketed.
                         fully_matched = false;
                         None
                     }
-                    (Ordering::Greater, false) => {
-                        // test_len != pat_len, so if $actual_len = test_len, then
-                        // $actual_len != pat_len.
+                    (Ordering::Greater, SliceLenOp::Equal) => {
+                        // E.g. test is `len == 4` and pattern is `len == 3`.
+                        // Pattern can only succeed on the failure arm, but isn't fully matched.
                         fully_matched = false;
                         Some(TestBranch::Failure)
                     }
                 }
             }
             (
-                &TestKind::Len { len: test_len, op: BinOp::Ge },
-                &TestCase::Slice { len, variable_length },
+                &TestKind::SliceLen { len: test_len, op: SliceLenOp::GreaterOrEqual },
+                &TestableCase::Slice { len: pat_len, op: pat_op },
             ) => {
-                // the test is `$actual_len >= test_len`
-                match (test_len.cmp(&(len as u64)), variable_length) {
-                    (Ordering::Equal, true) => {
-                        // $actual_len >= test_len = pat_len,
-                        // so we can match.
+                match (test_len.cmp(&pat_len), pat_op) {
+                    (Ordering::Equal, SliceLenOp::GreaterOrEqual) => {
+                        // E.g. test is `len >= 4` and pattern is `len >= 4`.
+                        // Pattern is fully matched on the success arm.
                         fully_matched = true;
                         Some(TestBranch::Success)
                     }
-                    (Ordering::Less, _) | (Ordering::Equal, false) => {
-                        // test_len <= pat_len. If $actual_len < test_len,
-                        // then it is also < pat_len, so the test passing is
-                        // necessary (but insufficient).
+                    (Ordering::Less, _) | (Ordering::Equal, SliceLenOp::Equal) => {
+                        // E.g. test is `len >= 4` and pattern is `len == 5` or `len >= 5` or `len == 4`.
+                        // Pattern can only succeed on the success arm, but isn't fully matched.
                         fully_matched = false;
                         Some(TestBranch::Success)
                     }
-                    (Ordering::Greater, false) => {
-                        // test_len > pat_len. If $actual_len >= test_len > pat_len,
-                        // then we know we won't have a match.
+                    (Ordering::Greater, SliceLenOp::Equal) => {
+                        // E.g. test is `len >= 4` and pattern is `len == 3`.
+                        // Pattern can only succeed on the failure arm, but isn't fully matched.
                         fully_matched = false;
                         Some(TestBranch::Failure)
                     }
-                    (Ordering::Greater, true) => {
-                        // test_len < pat_len, and is therefore less
-                        // strict. This can still go both ways.
+                    (Ordering::Greater, SliceLenOp::GreaterOrEqual) => {
+                        // E.g. test is `len >= 4` and pattern is `len >= 3`.
+                        // Pattern could succeed on both arms, so it can't be bucketed.
                         fully_matched = false;
                         None
                     }
                 }
             }
 
-            (TestKind::Range(test), TestCase::Range(pat)) => {
+            (TestKind::Range(test), TestableCase::Range(pat)) => {
                 if test == pat {
                     fully_matched = true;
                     Some(TestBranch::Success)
@@ -292,7 +296,13 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
                     if !test.overlaps(pat, self.tcx)? { Some(TestBranch::Failure) } else { None }
                 }
             }
-            (TestKind::Range(range), &TestCase::Constant { value }) => {
+            (
+                TestKind::Range(range),
+                &TestableCase::Constant {
+                    value,
+                    kind: PatConstKind::Bool | PatConstKind::IntOrChar | PatConstKind::Float,
+                },
+            ) => {
                 fully_matched = false;
                 if !range.contains(value, self.tcx)? {
                     // `value` is not contained in the testing range,
@@ -303,7 +313,17 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
                 }
             }
 
-            (TestKind::Eq { value: test_val, .. }, TestCase::Constant { value: case_val }) => {
+            (
+                TestKind::StringEq { value: test_val, .. },
+                TestableCase::Constant { value: case_val, kind: PatConstKind::String },
+            )
+            | (
+                TestKind::ScalarEq { value: test_val, .. },
+                TestableCase::Constant {
+                    value: case_val,
+                    kind: PatConstKind::Float | PatConstKind::Other,
+                },
+            ) => {
                 if test_val == case_val {
                     fully_matched = true;
                     Some(TestBranch::Success)
@@ -313,7 +333,7 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
                 }
             }
 
-            (TestKind::Deref { temp: test_temp, .. }, TestCase::Deref { temp, .. })
+            (TestKind::Deref { temp: test_temp, .. }, TestableCase::Deref { temp, .. })
                 if test_temp == temp =>
             {
                 fully_matched = true;
@@ -329,9 +349,10 @@ impl<'a, 'tcx> Builder<'a, 'tcx> {
                 TestKind::Switch { .. }
                 | TestKind::SwitchInt { .. }
                 | TestKind::If
-                | TestKind::Len { .. }
+                | TestKind::SliceLen { .. }
                 | TestKind::Range { .. }
-                | TestKind::Eq { .. }
+                | TestKind::StringEq { .. }
+                | TestKind::ScalarEq { .. }
                 | TestKind::Deref { .. },
                 _,
             ) => {
