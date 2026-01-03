@@ -14,7 +14,7 @@ fn a(
 }
 
 fn b(_: impl Iterator<Item = { match 0 { ! } }>) {}
-//~^ ERROR associated const equality is incomplete
+//~^ ERROR unbraced const blocks as const args are experimental
 //~| ERROR expected type, found constant
 
 fn main() {}
