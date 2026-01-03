@@ -1,0 +1,52 @@
+error[E0425]: cannot find function, tuple struct or tuple variant `Pointt` in this scope
+  --> $DIR/tuple_ctor_erroneous.rs:27:23
+   |
+LL | struct Point(u32, u32);
+   | ----------------------- similarly named tuple struct `Point` defined here
+...
+LL |     accepts_point::<{ Pointt(const { 1 }, const { 2 }) }>();
+   |                       ^^^^^^
+   |
+help: a tuple struct with a similar name exists
+   |
+LL -     accepts_point::<{ Pointt(const { 1 }, const { 2 }) }>();
+LL +     accepts_point::<{ Point(const { 1 }, const { 2 }) }>();
+   |
+help: you might be missing a const parameter
+   |
+LL | fn test_errors<const Pointt: /* Type */>() {
+   |               ++++++++++++++++++++++++++
+
+error: tuple constructor has 2 arguments but 1 were provided
+  --> $DIR/tuple_ctor_erroneous.rs:21:23
+   |
+LL |     accepts_point::<{ Point(const { 1 }) }>();
+   |                       ^^^^^
+
+error: tuple constructor has 2 arguments but 3 were provided
+  --> $DIR/tuple_ctor_erroneous.rs:24:23
+   |
+LL |     accepts_point::<{ Point(const { 1 }, const { 2 }, const { 3 }) }>();
+   |                       ^^^^^
+
+error: tuple constructor with invalid base path
+  --> $DIR/tuple_ctor_erroneous.rs:27:23
+   |
+LL |     accepts_point::<{ Pointt(const { 1 }, const { 2 }) }>();
+   |                       ^^^^^^
+
+error: tuple constructor with invalid base path
+  --> $DIR/tuple_ctor_erroneous.rs:31:23
+   |
+LL |     accepts_point::<{ non_ctor(const { 1 }, const { 2 }) }>();
+   |                       ^^^^^^^^
+
+error: tuple constructor with invalid base path
+  --> $DIR/tuple_ctor_erroneous.rs:34:22
+   |
+LL |     accepts_enum::<{ MyEnum::Unit() }>();
+   |                      ^^^^^^^^^^^^
+
+error: aborting due to 6 previous errors
+
+For more information about this error, try `rustc --explain E0425`.
