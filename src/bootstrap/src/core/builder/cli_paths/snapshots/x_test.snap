@@ -40,7 +40,7 @@ expression: test
     - Suite(test::tests/ui-fulldeps)
 [Test] test::Rustdoc
     targets: [x86_64-unknown-linux-gnu]
-    - Suite(test::tests/rustdoc)
+    - Suite(test::tests/rustdoc-html)
 [Test] test::CoverageRunRustdoc
     targets: [x86_64-unknown-linux-gnu]
     - Suite(test::tests/coverage-run-rustdoc)
