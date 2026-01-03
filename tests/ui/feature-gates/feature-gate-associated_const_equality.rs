@@ -8,7 +8,7 @@ impl TraitWAssocConst for Demo {
 }
 
 fn foo<A: TraitWAssocConst<A=32>>() {}
-//~^ ERROR associated const equality
+//~^ ERROR unbraced const blocks as const args are experimental
 
 fn main() {
   foo::<Demo>();

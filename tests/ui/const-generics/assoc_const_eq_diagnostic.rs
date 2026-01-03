@@ -1,5 +1,5 @@
 //@ edition:2015
-#![feature(associated_const_equality)]
+#![feature(min_generic_const_args)]
 
 pub enum Mode {
     Cool,

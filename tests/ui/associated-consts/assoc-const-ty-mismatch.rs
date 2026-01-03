@@ -1,4 +1,4 @@
-#![feature(associated_const_equality)]
+#![feature(min_generic_const_args)]
 #![allow(unused)]
 
 pub trait Foo {
