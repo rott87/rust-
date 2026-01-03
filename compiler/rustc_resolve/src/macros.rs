@@ -839,13 +839,10 @@ impl<'ra, 'tcx> Resolver<'ra, 'tcx> {
                                  res: Res| {
             if let Some(initial_res) = initial_res {
                 if res != initial_res {
-                    // Delayed versions of the #147319 workaround are inconsistent, but not really
-                    // problematic and already seen as a bug.
-                    // FIXME: Remove with lang team approval.
                     if !this
                         .ambiguity_errors
                         .iter()
-                        .all(|ambiguity_error| ambiguity_error.warning.is_some())
+                        .any(|ambiguity_error| ambiguity_error.warning.is_none())
                     {
                         // Make sure compilation does not succeed if preferred macro resolution
                         // has changed after the macro had been expanded. In theory all such

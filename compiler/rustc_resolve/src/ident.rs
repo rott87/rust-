@@ -477,7 +477,6 @@ impl<'ra, 'tcx> Resolver<'ra, 'tcx> {
                                 binding,
                                 scope,
                                 &innermost_results,
-                                ctxt.edition(),
                             ) {
                                 // No need to search for more potential ambiguities, one is enough.
                                 return ControlFlow::Break(Ok(innermost_binding));
@@ -705,7 +704,6 @@ impl<'ra, 'tcx> Resolver<'ra, 'tcx> {
         binding: NameBinding<'ra>,
         scope: Scope<'ra>,
         innermost_results: &[(NameBinding<'ra>, Scope<'ra>)],
-        edition: Edition,
     ) -> bool {
         let (innermost_binding, innermost_scope) = *innermost_results.first().unwrap();
         let (res, innermost_res) = (binding.res(), innermost_binding.res());
@@ -764,20 +762,16 @@ impl<'ra, 'tcx> Resolver<'ra, 'tcx> {
             } else {
                 // Turn ambiguity errors for core vs std panic into warnings.
                 // FIXME: Remove with lang team approval.
-                let is_issue_147319_hack = edition <= Edition::Edition2024
+                let is_issue_147319_hack = orig_ident.span.edition() <= Edition::Edition2024
                     && matches!(orig_ident.name, sym::panic)
                     && matches!(scope, Scope::StdLibPrelude)
-                    && ((self.is_specific_builtin_macro(binding.res(), sym::std_panic)
-                        && self
-                            .is_specific_builtin_macro(innermost_binding.res(), sym::core_panic))
-                        || (self.is_specific_builtin_macro(binding.res(), sym::core_panic)
-                            && self.is_specific_builtin_macro(
-                                innermost_binding.res(),
-                                sym::std_panic,
-                            )));
+                    && matches!(innermost_scope, Scope::Module(_, _))
+                    && ((self.is_specific_builtin_macro(res, sym::std_panic)
+                        && self.is_specific_builtin_macro(innermost_res, sym::core_panic))
+                        || (self.is_specific_builtin_macro(res, sym::core_panic)
+                            && self.is_specific_builtin_macro(innermost_res, sym::std_panic)));
 
-                let warning =
-                    if is_issue_147319_hack { Some(AmbiguityWarning::PanicImport) } else { None };
+                let warning = is_issue_147319_hack.then_some(AmbiguityWarning::PanicImport);
 
                 self.ambiguity_errors.push(AmbiguityError {
                     kind,

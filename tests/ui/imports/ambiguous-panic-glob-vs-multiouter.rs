@@ -8,7 +8,6 @@ mod m2 {
     pub use std::prelude::v1::*;
 }
 
-#[allow(unused)]
 use m2::*;
 fn foo() {
     use m1::*;
