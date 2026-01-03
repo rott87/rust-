@@ -6,12 +6,9 @@
 trait Trait<'a> {
     #[type_const]
     const K: &'a ();
+    //~^ ERROR the type of const parameters must not depend on other generic parameters
 }
 
 fn take(_: impl for<'r> Trait<'r, K = const { &() }>) {}
-//~^ ERROR the type of the associated constant `K` cannot capture late-bound generic parameters
-//~| NOTE its type cannot capture the late-bound lifetime parameter `'r`
-//~| NOTE the late-bound lifetime parameter `'r` is defined here
-//~| NOTE `K` has type `&'r ()`
 
 fn main() {}

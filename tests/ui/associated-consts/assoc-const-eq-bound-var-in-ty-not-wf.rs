@@ -13,6 +13,7 @@ use std::marker::ConstParamTy_;
 trait Trait<T: ConstParamTy_> {
     #[type_const]
     const K: T;
+    //~^ ERROR the type of const parameters must not depend on other generic parameters
 }
 
 fn take(
@@ -21,8 +22,6 @@ fn take(
         K = const { () }
     >,
 ) {}
-//~^^^ ERROR higher-ranked subtype error
-//~| ERROR higher-ranked subtype error
 
 trait Project { type Out; }
 impl<T> Project for fn(T) -> T { type Out = T; }

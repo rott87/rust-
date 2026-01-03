@@ -1,115 +1,27 @@
-error: the type of the associated constant `K` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:22:29
+error[E0770]: the type of const parameters must not depend on other generic parameters
+  --> $DIR/assoc-const-eq-param-in-ty.rs:15:15
    |
-LL | fn take0<'r, A: 'r + ConstParamTy_, const Q: usize>(
-   |          -- the lifetime parameter `'r` is defined here
-...
-LL |     _: impl Trait<'r, A, Q, K = const { loop {} }>
-   |                             ^ its type must not depend on the lifetime parameter `'r`
-   |
-   = note: `K` has type `&'r [A; Q]`
+LL |     const K: &'a [T; N];
+   |               ^^ the type must not depend on the parameter `'a`
 
-error: the type of the associated constant `K` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:22:29
+error[E0770]: the type of const parameters must not depend on other generic parameters
+  --> $DIR/assoc-const-eq-param-in-ty.rs:15:19
    |
-LL | fn take0<'r, A: 'r + ConstParamTy_, const Q: usize>(
-   |              - the type parameter `A` is defined here
-...
-LL |     _: impl Trait<'r, A, Q, K = const { loop {} }>
-   |                             ^ its type must not depend on the type parameter `A`
-   |
-   = note: `K` has type `&'r [A; Q]`
+LL |     const K: &'a [T; N];
+   |                   ^ the type must not depend on the parameter `T`
 
-error: the type of the associated constant `K` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:22:29
+error[E0770]: the type of const parameters must not depend on other generic parameters
+  --> $DIR/assoc-const-eq-param-in-ty.rs:15:22
    |
-LL | fn take0<'r, A: 'r + ConstParamTy_, const Q: usize>(
-   |                                           - the const parameter `Q` is defined here
-...
-LL |     _: impl Trait<'r, A, Q, K = const { loop {} }>
-   |                             ^ its type must not depend on the const parameter `Q`
-   |
-   = note: `K` has type `&'r [A; Q]`
+LL |     const K: &'a [T; N];
+   |                      ^ the type must not depend on the parameter `N`
 
-error: the type of the associated constant `SELF` must not depend on `impl Trait`
-  --> $DIR/assoc-const-eq-param-in-ty.rs:39:26
+error[E0770]: the type of const parameters must not depend on other generic parameters
+  --> $DIR/assoc-const-eq-param-in-ty.rs:27:17
    |
-LL | fn take1(_: impl Project<SELF = const {}>) {}
-   |             -------------^^^^------------
-   |             |            |
-   |             |            its type must not depend on `impl Trait`
-   |             the `impl Trait` is specified here
+LL |     const SELF: Self;
+   |                 ^^^^ the type must not depend on the parameter `Self`
 
-error: the type of the associated constant `SELF` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:44:21
-   |
-LL | fn take2<P: Project<SELF = const {}>>(_: P) {}
-   |          -          ^^^^ its type must not depend on the type parameter `P`
-   |          |
-   |          the type parameter `P` is defined here
-   |
-   = note: `SELF` has type `P`
+error: aborting due to 4 previous errors
 
-error: the type of the associated constant `K` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:53:52
-   |
-LL | trait Iface<'r>: ConstParamTy_ {
-   |             -- the lifetime parameter `'r` is defined here
-...
-LL |     type Assoc<const Q: usize>: Trait<'r, Self, Q, K = const { loop {} }>
-   |                                                    ^ its type must not depend on the lifetime parameter `'r`
-   |
-   = note: `K` has type `&'r [Self; Q]`
-
-error: the type of the associated constant `K` must not depend on `Self`
-  --> $DIR/assoc-const-eq-param-in-ty.rs:53:52
-   |
-LL |     type Assoc<const Q: usize>: Trait<'r, Self, Q, K = const { loop {} }>
-   |                                                    ^ its type must not depend on `Self`
-   |
-   = note: `K` has type `&'r [Self; Q]`
-
-error: the type of the associated constant `K` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:53:52
-   |
-LL |     type Assoc<const Q: usize>: Trait<'r, Self, Q, K = const { loop {} }>
-   |                      -                             ^ its type must not depend on the const parameter `Q`
-   |                      |
-   |                      the const parameter `Q` is defined here
-   |
-   = note: `K` has type `&'r [Self; Q]`
-
-error: the type of the associated constant `K` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:53:52
-   |
-LL | trait Iface<'r>: ConstParamTy_ {
-   |             -- the lifetime parameter `'r` is defined here
-...
-LL |     type Assoc<const Q: usize>: Trait<'r, Self, Q, K = const { loop {} }>
-   |                                                    ^ its type must not depend on the lifetime parameter `'r`
-   |
-   = note: `K` has type `&'r [Self; Q]`
-   = note: duplicate diagnostic emitted due to `-Z deduplicate-diagnostics=no`
-
-error: the type of the associated constant `K` must not depend on `Self`
-  --> $DIR/assoc-const-eq-param-in-ty.rs:53:52
-   |
-LL |     type Assoc<const Q: usize>: Trait<'r, Self, Q, K = const { loop {} }>
-   |                                                    ^ its type must not depend on `Self`
-   |
-   = note: `K` has type `&'r [Self; Q]`
-   = note: duplicate diagnostic emitted due to `-Z deduplicate-diagnostics=no`
-
-error: the type of the associated constant `K` must not depend on generic parameters
-  --> $DIR/assoc-const-eq-param-in-ty.rs:53:52
-   |
-LL |     type Assoc<const Q: usize>: Trait<'r, Self, Q, K = const { loop {} }>
-   |                      -                             ^ its type must not depend on the const parameter `Q`
-   |                      |
-   |                      the const parameter `Q` is defined here
-   |
-   = note: `K` has type `&'r [Self; Q]`
-   = note: duplicate diagnostic emitted due to `-Z deduplicate-diagnostics=no`
-
-error: aborting due to 11 previous errors
-
+For more information about this error, try `rustc --explain E0770`.
