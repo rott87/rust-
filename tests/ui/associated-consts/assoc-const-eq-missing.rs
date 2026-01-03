@@ -1,5 +1,5 @@
 #![feature(min_generic_const_args)]
-#![allow(unused)]
+#![allow(incomplete_features, unused)]
 
 pub trait Foo {
   const N: usize;
