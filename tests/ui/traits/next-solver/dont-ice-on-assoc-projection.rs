@@ -13,7 +13,7 @@ impl Bar for () {
 trait Foo {}
 impl Foo for () {}
 impl<T> Foo for T where T: Bar<ASSOC = 0> {}
-//~^ ERROR associated const equality is incomplete
+//~^ ERROR unbraced const blocks as const args are experimental
 //~| ERROR conflicting implementations of trait `Foo` for type `()`
 
 fn main() {}

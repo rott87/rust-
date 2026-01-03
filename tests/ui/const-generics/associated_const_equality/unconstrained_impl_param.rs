@@ -13,7 +13,7 @@ impl<T> AssocConst for (T,) {
 trait Trait {}
 
 impl<U> Trait for () where (U,): AssocConst<A = 0> {}
-//~^ ERROR associated const equality is incomplete
+//~^ ERROR unbraced const blocks as const args are experimental
 //~| ERROR the type parameter `U` is not constrained by the impl trait
 
 fn foo()

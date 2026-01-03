@@ -797,7 +797,7 @@ impl<'a> Parser<'a> {
         let term = match arg {
             Some(GenericArg::Type(ty)) => ty.into(),
             Some(GenericArg::Const(c)) => {
-                self.psess.gated_spans.gate(sym::associated_const_equality, span);
+                self.psess.gated_spans.gate(sym::min_generic_const_args, span);
                 c.into()
             }
             Some(GenericArg::Lifetime(lt)) => {

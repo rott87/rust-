@@ -75,7 +75,7 @@ trait Tr3<const N: i32, T2, T3> {
 // our suggestion spans are kosher in the face of such formatting)
 impl Tr3<N
 //~^ ERROR associated item constraints are not allowed here
-//~| ERROR associated const equality is incomplete
+//~| ERROR unbraced const blocks as const args are experimental
 = 42, T2 = Qux, T3 = usize> for Bar {
 }
 
@@ -83,7 +83,7 @@ impl Tr3<N
 // matches the const param's ident but has a different case
 impl Tr3<n = 42, T2 = Qux, T3 = usize> for Qux {
 //~^ ERROR associated item constraints are not allowed here
-//~| ERROR associated const equality is incomplete
+//~| ERROR unbraced const blocks as const args are experimental
 //~| ERROR trait takes 3 generic arguments but 0 generic arguments were supplied
 }
 
@@ -97,7 +97,7 @@ impl Tr3<N = u32, T2 = Qux, T3 = usize> for Bar {
 // matches a type param ident but the constraint is a const arg
 impl Tr3<42, T2 = 42, T3 = usize> for Bar {
 //~^ ERROR associated item constraints are not allowed here
-//~| ERROR associated const equality is incomplete
+//~| ERROR unbraced const blocks as const args are experimental
 //~| ERROR trait takes 3 generic arguments but 1 generic argument was supplied
 }
 
@@ -105,7 +105,7 @@ impl Tr3<42, T2 = 42, T3 = usize> for Bar {
 // matches none of the param idents
 impl Tr3<X = 42, Y = Qux, Z = usize> for Bar {
 //~^ ERROR associated item constraints are not allowed here
-//~| ERROR associated const equality is incomplete
+//~| ERROR unbraced const blocks as const args are experimental
 //~| ERROR trait takes 3 generic arguments but 0 generic arguments were supplied
 }
 

@@ -5,7 +5,7 @@ trait Owner {
 
 impl Owner for () {}
 fn take0<const N: u64>(_: impl Owner<C<N> = { N }>) {}
-//~^ ERROR: associated const equality is incomplete
+//~^ ERROR: unbraced const blocks as const args are experimental
 
 fn main() {
     take0::<128>(());
