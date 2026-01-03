@@ -2143,6 +2143,46 @@ impl<T: ?Sized, A: Allocator> Arc<T, A> {
     pub fn ptr_eq(this: &Self, other: &Self) -> bool {
         ptr::addr_eq(this.ptr.as_ptr(), other.ptr.as_ptr())
     }
+
+    /// Converts an `Arc` into a `UniqueArc` if the `Arc` has exactly one strong
+    /// reference.
+    ///
+    /// Otherwise, an `Err` is returned containing the original `Arc`.
+    ///
+    /// This will succeed even if there are outstanding weak references.
+    /// However, attempting to upgrade those weak references will fail while
+    /// this `UniqueRc` exists.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// #![feature(unique_rc_arc)]
+    ///
+    /// use std::sync::{Arc, UniqueArc};
+    ///
+    /// let a = Arc::new(7);
+    /// let mut unique_a: UniqueArc<i32> = Arc::into_unique(a).unwrap();
+    /// *unique_a = 5;
+    /// ```
+    #[inline]
+    #[unstable(feature = "unique_rc_arc", issue = "112566")]
+    pub fn into_unique(this: Self) -> Result<UniqueArc<T, A>, Self> {
+        // Prevent `Weak` upgrades by setting the strong count to zero,
+        // returning early if the strong count is not exactly one.
+        if this.inner().strong.compare_exchange(1, 0, Acquire, Relaxed).is_err() {
+            return Err(this);
+        }
+        let this = ManuallyDrop::new(this);
+
+        // Move the allocator out.
+        // SAFETY: `this.alloc` will not be accessed again, nor dropped because it is in
+        // a `ManuallyDrop`.
+        let alloc: A = unsafe { ptr::read(&this.alloc) };
+
+        // SAFETY: `this.ptr` and `alloc` are valid, stolen from the
+        // `ManuallyDrop`-wrapped `this`.
+        Ok(UniqueArc { ptr: this.ptr, _marker: PhantomData, _marker2: PhantomData, alloc })
+    }
 }
 
 impl<T: ?Sized> Arc<T> {
